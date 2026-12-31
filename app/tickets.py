@@ -6,6 +6,10 @@ DATA = Path(__file__).resolve().parents[1] / "fixtures" / "tickets.json"
 
 
 def list_tickets(params, tenant):
+    priority = params.get("priority")
+    if "priority" in params and priority not in ("low", "medium", "high"):
+        return 400, {"error": {"code": "INVALID_PRIORITY"}}
+
     try:
         page = int(params.get("page", "1"))
         page_size = int(params.get("page_size", "20"))
@@ -14,8 +18,9 @@ def list_tickets(params, tenant):
     except (ValueError, TypeError):
         return 400, {"error": {"code": "INVALID_PAGINATION"}}
     rows = [row for row in json.loads(DATA.read_text(encoding="utf-8")) if row["tenant_id"] == tenant]
+    if priority is not None:
+        rows = [row for row in rows if row["priority"] == priority]
     rows.sort(key=lambda row: (-row["created_at"], row["id"]))
-    # TODO Lesson 3: validate priority, then filter BEFORE total and pagination.
     total = len(rows)
     begin = (page - 1) * page_size
     return 200, {"items": rows[begin:begin + page_size], "total": total, "page": page, "page_size": page_size}
